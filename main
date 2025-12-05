@@ -1,0 +1,61 @@
+import os
+import json
+import logging
+import asyncio
+from typing import Dict, Any, Optional
+
+import aiohttp
+from aiogram import Bot, Dispatcher
+
+from auth_data import token
+
+# ----------------------Настройки
+BOT_TOKEN = token
+DATA_DIR = "data"
+os.makedirs(DATA_DIR, exist_ok=True)
+SUBS_FILE = os.path.join(DATA_DIR, "subscriptions.json")
+
+BINANCE_BASE = "https://api.binance.com"
+
+PRICE_CACHE: Dict[str, tuple] = {}
+CACHE_TTL = 15  # секунды
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger(__name__)
+
+bot = Bot(BOT_TOKEN)
+dp = Dispatcher()
+
+# ----------------------JSON
+def save_json(path: str, data): ...
+def load_json(path: str, default): ...
+def load_subscriptions(): ...
+def save_subscriptions(data): ...
+
+# ----------------------Binance
+async def fetch_price(symbol: str, session: aiohttp.ClientSession) -> Optional[float]:
+    s = symbol.upper()
+    now = asyncio.get_event_loop().time()
+
+    try:
+        if s in PRICE_CACHE:
+            ts, price = PRICE_CACHE[s]
+            if now - ts < CACHE_TTL:
+                return price
+
+        url = f"{BINANCE_BASE}/api/v3/ticker/price?symbol={s}USDT"
+        async with session.get(url, timeout=8) as resp:
+            if resp.status == 200:
+                data = await resp.json()
+                price = float(data["price"])
+                PRICE_CACHE[s] = (now, price)
+                return price
+    except Exception as e:
+        logger.warning(f"Ошибка получения цены {s}: {e}")
+
+    return None
+
+def format_price(price: float) -> str:
+    if price >= 1:
+        return f"{price:,.2f}"
+    return f"{price:.6f}".rstrip("0").rstrip(".")
