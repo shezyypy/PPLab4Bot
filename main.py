@@ -10,7 +10,7 @@ from aiogram.filters import Command
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton
 from aiogram.exceptions import TelegramBadRequest
 
-froim auth_data import token
+from auth_data import token
 
 # Настройки
 BOT_TOKEN = token
